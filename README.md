@@ -7,10 +7,12 @@
 **Saltroad Atlas** — an open-world adventure in the Veyra Shoals, an
 archipelago where the sea drains twice a day. At low tide you walk and
 cart across the exposed seabed on white salt roads; at high tide the
-roads drown and only your skiff can cross. It runs offline in a desktop
-browser from static files — one self-contained `game/index.html`, every
-island, lighthouse and crab drawn with canvas paths, no assets and no
-network requests.
+roads drown and only your skiff can cross. Eleven landmarks, six
+quests, eight tide-keepers, three ways to travel (foot, salt cart,
+skiff). It runs offline in a desktop browser from static files —
+`game/index.html` plus one small script per system under `game/src/`,
+every island, lighthouse and crab drawn with canvas paths, no assets
+and no network requests.
 
 You are the new chart-maker. Mira the Tide-keeper sends you to gather
 salt pearls from the drained sea, grease the great Tidewheel Mill, sail
@@ -64,8 +66,16 @@ Or open `game/index.html` through any static file server. Add
 
 ## Layout
 
-- `game/index.html` — the whole game: terrain painter, tide simulation,
-  quest chain, NPCs, vehicles, HUD, minimap and atlas
+- `game/index.html` — the page shell; it loads one script per system
+- `game/src/world-data.js` — islands, seabeds, salt roads, landmarks
+- `game/src/terrain.js` — pre-rendered terrain + dressing
+- `game/src/people.js` — tide-keepers, crabs, gulls, collectibles
+- `game/src/state-quests.js` — game state, six-quest chain, input
+- `game/src/simulation.js` — tide/day cycle, movement, vehicles
+- `game/src/draw-world.js` / `draw-actors.js` — landmark, vehicle and
+  character painters
+- `game/src/render.js` — sea, gold quest route, labels, sky
+- `game/src/hud.js` / `atlas.js` — slim HUD, parchment atlas, festival
 - `main.ts` — hands the game in: copies `game/` + `screenshots/` to
   `/output` and writes the dossier with `vendor/makefun-game.ts`
 - `serve.ts` — tiny static server for local play
