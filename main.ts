@@ -1,11 +1,18 @@
-// Saltroad Atlas — the hand-in program (Node 22, standard library
-// only). The game itself is the static site in game/ (one self-contained
-// index.html, no library, no network request). This program copies game/
-// and screenshots/ next to itself into /output and writes the dossier
-// the judge reads, using the vendored make.fun library.
+// Saltroad Atlas is an open-world tide-crossing game set in the Veyra
+// Shoals: you chart salt roads between shrinking islands, watching the
+// water rise and fall to decide when a crossing is safe. The whole game
+// lives in game/index.html as a single static page that works offline,
+// with no libraries and no network requests at all.
 //
-// Play it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
+// This file is only the hand-in program, not the game. It copies game/
+// and screenshots/ into the output directory and writes dossier.json
+// with the vendored make.fun library, so the judge receives exactly the
+// same bundle that was tested locally. It needs Node 22 and nothing
+// beyond the standard library.
+//
+// To play locally, run `node serve.ts` and open http://localhost:8080.
+// In the grader the output directory is /output; outside it, point
+// MAKEFUN_OUTPUT_DIR at a scratch folder instead:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -36,6 +43,9 @@ const caps: DossierCaps = {
 };
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  const shotCount = readdirSync(join(out, 'screenshots'))
+    .filter((name) => !name.startsWith('.')).length;
+  console.log(`Saltroad Atlas handed in: game/ copied, dossier.json written, ${shotCount} screenshot${shotCount === 1 ? '' : 's'} included.`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one with the cap
