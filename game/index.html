@@ -39,6 +39,12 @@ function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 
 function rr(a, b) { return a + rnd() * (b - a); }
 function pick(arr) { return arr[Math.floor(rnd() * arr.length)]; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// a tiny seeded rng for draw-time dressing, so canopies and bunting
+// land in the same place every frame instead of shimmering
+function localRnd(n) {
+  let v = (Math.floor(n * 100000) % 2147483646) + 1;
+  return () => { v = (v * 48271) % 2147483647; return v / 2147483647; };
+}
 const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -136,10 +142,28 @@ terrain.width = WORLD.w; terrain.height = WORLD.h;
     g.fillStyle = grad;
     g.beginPath(); g.ellipse(s.x, s.y, s.rx, s.ry, 0, 0, 7); g.fill();
     g.strokeStyle = 'rgba(160,130,80,0.35)'; g.lineWidth = 2;
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 34; i++) {
       const a = rr(0, 6.28), rad = rr(0.15, 0.92);
       const x = s.x + Math.cos(a) * s.rx * rad, y = s.y + Math.sin(a) * s.ry * rad;
       g.beginPath(); g.arc(x, y, rr(14, 42), rr(0, 3), rr(3.4, 5.6)); g.stroke();
+    }
+    for (let i = 0; i < 34; i++) { // starfish and shells left by the sea
+      const a = rr(0, 6.28), rad = Math.sqrt(rnd()) * 0.92;
+      const x = s.x + Math.cos(a) * s.rx * rad, y = s.y + Math.sin(a) * s.ry * rad;
+      if (rnd() < 0.45) {
+        g.fillStyle = pick(['#f4845f', '#ef8f6b', '#e9a13b']);
+        g.save(); g.translate(x, y); g.rotate(rr(0, 6.28));
+        g.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const aa = k / 10 * 6.28, rad2 = k % 2 ? 4.5 : 11;
+          const px = Math.cos(aa) * rad2, py = Math.sin(aa) * rad2;
+          k ? g.lineTo(px, py) : g.moveTo(px, py);
+        }
+        g.closePath(); g.fill(); g.restore();
+      } else {
+        g.fillStyle = pick(['rgba(255,255,255,0.85)', 'rgba(247,200,160,0.9)', 'rgba(224,168,196,0.85)']);
+        g.beginPath(); g.ellipse(x, y, rr(4, 8), rr(3, 5.5), rr(0, 3), 0, 7); g.fill();
+      }
     }
     for (let i = 0; i < 7; i++) { // tide pools
       const a = rr(0, 6.28), rad = rr(0.1, 0.8);
@@ -172,7 +196,7 @@ terrain.width = WORLD.w; terrain.height = WORLD.h;
       g.beginPath(); g.ellipse(x, y, rr(6, 26), rr(3, 10), rr(0, 3), 0, 7); g.fill();
     }
     if (isl.type === 'salt') { // salt pans: pale rectangles with brine sheen
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < 34; i++) {
         const a = rr(0, 6.28), rad = Math.sqrt(rnd()) * 0.8;
         const x = isl.x + Math.cos(a) * isl.rx * rad, y = isl.y + Math.sin(a) * isl.ry * rad;
         g.fillStyle = pick(['rgba(255,255,255,0.75)', 'rgba(190,225,235,0.7)', 'rgba(250,230,200,0.8)']);
@@ -228,7 +252,7 @@ terrain.width = WORLD.w; terrain.height = WORLD.h;
 /* ---------- dressing: trees, houses, rocks (y-sorted at draw time) ---------- */
 const decor = [];
 for (const isl of ISLANDS) {
-  const n = Math.floor(isl.rx * isl.ry / 5200);
+  const n = Math.floor(isl.rx * isl.ry / 3600);
   for (let i = 0; i < n; i++) {
     const a = rr(0, 6.28), rad = 0.25 + Math.sqrt(rnd()) * 0.7;
     const x = isl.x + Math.cos(a) * isl.rx * rad, y = isl.y + Math.sin(a) * isl.ry * rad;
@@ -245,7 +269,7 @@ for (const isl of ISLANDS) {
   }
 }
 // harbour dressing around Brinegate + market stalls + festival bunting poles
-for (let i = 0; i < 9; i++) decor.push({ x: 470 + i * 46 + rr(-8, 8), y: 1330 + rr(-14, 14), kind: 'house', s: rr(0.9, 1.2), hue: rnd() });
+for (let i = 0; i < 6; i++) decor.push({ x: 420 + i * 82 + rr(-6, 6), y: 1318 + (i % 2) * 26 + rr(-6, 6), kind: 'house', s: rr(0.9, 1.15), hue: rnd() });
 for (let i = 0; i < 8; i++) decor.push({ x: 920 + (i % 4) * 86, y: 350 + Math.floor(i / 4) * 120, kind: 'stall', s: 1, hue: rnd() });
 
 /* ---------- people, creatures, collectibles ---------- */
@@ -273,15 +297,15 @@ for (let i = 0; i < 8; i++) collectibles.push({ kind: 'kite', x: rr(300, WORLD.w
 /* ---------- game state ---------- */
 const QUESTS = [
   { title: 'The Tide-keeper\'s Chart', text: 'Speak with Mira at Brinegate Port (E)', x: 660, y: 1470 },
-  { title: 'Pearls of the Drained Sea', text: 'Gather 5 salt pearls from the exposed seabed', x: 950, y: 1250 },
+  { title: 'Pearls of the Drained Sea', text: 'Gather 5 salt pearls from the exposed seabed', x: 1280, y: 1170 },
   { title: 'Grease for the Tidewheel', text: 'Deliver the pearls to Fenn at Tidewheel Mill (E)', x: 1540, y: 1080 },
   { title: 'Sail the Drowned Road', text: 'Board your skiff (E) and sail to Coral Bell Reef', x: 2020, y: 1330 },
   { title: 'Ring the Coral Bell', text: 'Ring the bell so the whole shoal hears (E)', x: 2020, y: 1330 },
   { title: 'The Festival of Low Water', text: 'Return to Jun at the Dune Observatory (E)', x: 2400, y: 650 },
 ];
 const S = {
-  t: 0, dayT: 0.32,            // dayT 0..1, 0.32 = morning
-  tide: -1,                    // -1 low .. +1 high, derived from dayT
+  t: 0, dayT: 0.10,            // dayT 0 = 06:00 sunrise, 0.25 = noon, 0.5 = sunset
+  tideT: 0.04, tide: -1,       // tide cycle runs on its own clock: -1 low .. +1 high
   px: 700, py: 1500, vx: 0, vy: 0, face: 1, walkPhase: 0, moving: false,
   mode: 'foot',                // foot | cart | boat
   cart: { x: 760, y: 1545 }, boat: { x: 905, y: 1565, angle: -0.4 },
@@ -385,8 +409,9 @@ function passable(x, y) {
 }
 function update(dt) {
   S.t += dt;
-  S.dayT = (S.dayT + dt / 240) % 1;               // a full day + two tides in 4 minutes
-  S.tide = Math.sin(S.dayT * Math.PI * 4 - Math.PI / 2);
+  S.dayT = (S.dayT + dt / 300) % 1;               // a full day in 5 minutes
+  S.tideT = (S.tideT + dt / 150) % 1;             // two tides per day
+  S.tide = Math.sin(S.tideT * Math.PI * 2 - Math.PI / 2);
   if (S.toastT > 0) S.toastT -= dt;
   if (S.dialogue) { S.dialogue.t -= dt; if (S.dialogue.t <= 0) S.dialogue = null; }
   if (S.won) {
@@ -473,7 +498,7 @@ function update(dt) {
   // particles & fireworks
   S.particles = S.particles.filter(p => (p.life -= dt) > 0);
   for (const p of S.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.grav || 0) * dt; }
-  S.fireworks = S.fireworks.filter(f => (f.t += dt) < 1.5);
+  S.fireworks = S.fireworks.filter(f => (f.t += dt * (S.shotMode ? 0.3 : 1)) < 1.5);
 }
 
 /* ---------- drawing helpers ---------- */
@@ -571,8 +596,9 @@ function drawDecor(d) {
       ctx.lineTo(-20 + i * 13.4, -16); ctx.lineTo(-34 + i * 13.4, -16);
       ctx.closePath(); ctx.fill();
     }
+    const wares = ['#ffb703', '#ef476f', '#06d6a0', '#118ab2'];
     for (let i = 0; i < 7; i++) { // wares: fruit + kites
-      ctx.fillStyle = pick(['#ffb703', '#ef476f', '#06d6a0', '#118ab2']);
+      ctx.fillStyle = wares[(i + Math.floor(d.hue * 4)) % 4];
       ctx.beginPath(); ctx.arc(-26 + i * 9, -12, 4.6, 0, 7); ctx.fill();
     }
   } else if (d.kind === 'cactus') {
@@ -596,9 +622,11 @@ function drawDecor(d) {
     ctx.fillStyle = 'rgba(160,150,200,0.55)';
     ctx.beginPath(); ctx.moveTo(-3, -52); ctx.lineTo(10, 2); ctx.lineTo(1, 2); ctx.closePath(); ctx.fill();
   } else if (d.kind === 'flowers') {
+    const fr = localRnd(d.x + d.y);
+    const petals = ['#ef476f', '#ffd166', '#ffffff', '#c39bff'];
     for (let i = 0; i < 9; i++) {
-      ctx.fillStyle = pick(['#ef476f', '#ffd166', '#ffffff', '#c39bff']);
-      ctx.beginPath(); ctx.arc(rr(-24, 24), rr(-10, 6), 3.6, 0, 7); ctx.fill();
+      ctx.fillStyle = petals[i % 4];
+      ctx.beginPath(); ctx.arc(-24 + fr() * 48, -10 + fr() * 16, 3.6, 0, 7); ctx.fill();
     }
   } else { // rock
     shadow(0, 4, 22);
@@ -659,9 +687,10 @@ function drawLandmark(l) {
     ctx.beginPath(); ctx.ellipse(64, 16, 66, 15, 0, 0, 7); ctx.fill();
   } else if (l.kind === 'bell') {
     // reef ring + arch + the bell itself
+    const reefCols = ['#ff8fa3', '#ffb703', '#c39bff', '#7fe0d4'];
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * 6.28;
-      ctx.fillStyle = pick(['#ff8fa3', '#ffb703', '#c39bff', '#7fe0d4']);
+      ctx.fillStyle = reefCols[i % 4];
       ctx.beginPath(); ctx.arc(Math.cos(a) * 96, Math.sin(a) * 44 + 18, 11 + (i % 3) * 4, 0, 7); ctx.fill();
     }
     shadow(0, 22, 62);
@@ -682,9 +711,10 @@ function drawLandmark(l) {
     ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-18, 8, 7, 38);
     ctx.restore();
     // barnacles + coral on the arch
+    const barn = localRnd(77);
     for (let i = 0; i < 12; i++) {
-      const a = rr(3.3, 6.1);
-      ctx.fillStyle = pick(['#ff8fa3', '#ffffff', '#ffb703']);
+      const a = 3.3 + barn() * 2.8;
+      ctx.fillStyle = ['#ff8fa3', '#ffffff', '#ffb703'][i % 3];
       ctx.beginPath(); ctx.arc(Math.cos(a) * 54, -30 + Math.sin(a) * 66, 5, 0, 7); ctx.fill();
     }
   } else if (l.kind === 'cathedral') {
@@ -731,7 +761,7 @@ function drawLandmark(l) {
       for (let i = 0; i <= 8; i++) {
         const bx = lerp(sx, Math.sign(sx) * 40, i / 8);
         const by = lerp(-72, -66, i / 8) + Math.sin(i / 8 * Math.PI) * 20;
-        ctx.fillStyle = pick(['#e4572e', '#2a9d8f', '#ffd166', '#ef476f']);
+        ctx.fillStyle = ['#e4572e', '#2a9d8f', '#ffd166', '#ef476f'][i % 4];
         ctx.beginPath(); ctx.moveTo(bx - 8, by); ctx.lineTo(bx + 8, by); ctx.lineTo(bx, by + 17); ctx.closePath(); ctx.fill();
       }
     }
@@ -749,10 +779,12 @@ function drawLandmark(l) {
       ctx.beginPath(); ctx.moveTo(2, -140);
       ctx.quadraticCurveTo(Math.sin(a) * 80, -190, Math.sin(a) * 140, -168 + Math.abs(a) * 26); ctx.stroke();
     }
-    for (let i = 0; i < 26; i++) {
-      const a = rr(0, 6.28), rad = Math.sqrt(rnd()) * 0.95;
-      ctx.fillStyle = pick(['#2f6b45', '#3d8557', '#55a06b', '#6fbc7e']);
-      ctx.beginPath(); ctx.arc(Math.cos(a) * 150 * rad, -196 + Math.sin(a) * 52 * rad, rr(26, 46), 0, 7); ctx.fill();
+    const canopy = localRnd(1234);
+    const leafCols = ['#2f6b45', '#3d8557', '#55a06b', '#6fbc7e'];
+    for (let i = 0; i < 34; i++) {
+      const a = canopy() * 6.28, rad = Math.sqrt(canopy()) * 0.95;
+      ctx.fillStyle = leafCols[i % 4];
+      ctx.beginPath(); ctx.arc(Math.cos(a) * 150 * rad, -196 + Math.sin(a) * 52 * rad, 26 + canopy() * 20, 0, 7); ctx.fill();
     }
     // hanging lanterns + prayer ribbons
     for (let i = 0; i < 9; i++) {
@@ -796,7 +828,7 @@ function drawLandmark(l) {
     ctx.beginPath(); ctx.moveTo(130, 30); ctx.lineTo(130, -96); ctx.stroke();
     for (let i = 0; i <= 12; i++) {
       const bx = lerp(-130, 130, i / 12), by = -96 + Math.sin(i / 12 * Math.PI) * 34;
-      ctx.fillStyle = pick(['#e4572e', '#2a9d8f', '#ffd166', '#ef476f', '#118ab2']);
+      ctx.fillStyle = ['#e4572e', '#2a9d8f', '#ffd166', '#ef476f', '#118ab2'][i % 5];
       ctx.save(); ctx.translate(bx, by + 14); ctx.rotate(Math.sin(t * 2 + i) * 0.16);
       ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(11, 0); ctx.lineTo(0, 19); ctx.lineTo(-11, 0); ctx.closePath(); ctx.fill();
       ctx.restore();
@@ -864,15 +896,15 @@ function drawLandmark(l) {
     ctx.beginPath(); ctx.arc(-30, -84, 13, 0, 7); ctx.fill();
     ctx.restore();
     for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = pick(['#ff8fa3', '#7fe0d4', '#ffb703']);
+      ctx.fillStyle = ['#ff8fa3', '#7fe0d4', '#ffb703'][i % 3];
       ctx.beginPath(); ctx.arc(-110 + i * 30, 34 + Math.sin(i * 2.2) * 8, 7, 0, 7); ctx.fill();
     }
   }
   ctx.restore();
 }
 
-function drawSkiff(x, y, angle, hull, withSail) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+function drawSkiff(x, y, angle, hull, withSail, scale) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale || 1, scale || 1);
   ctx.fillStyle = 'rgba(10,50,70,0.30)';
   ctx.beginPath(); ctx.ellipse(0, 8, 52, 17, 0, 0, 7); ctx.fill();
   // hull
@@ -951,7 +983,8 @@ function drawPerson(x, y, coat, face, phase, opts) {
   const o = opts || {};
   const bob = o.still ? 0 : Math.abs(Math.sin(phase)) * 3.4;
   const swing = o.still ? 0 : Math.sin(phase) * 9;
-  ctx.save(); ctx.translate(x, y - bob); ctx.scale(face * (o.scale || 1), o.scale || 1);
+  const sc = (o.scale || 1) * 1.14;
+  ctx.save(); ctx.translate(x, y - bob); ctx.scale(face * sc, sc);
   shadow(0, bob + 4, 17);
   // legs + boots
   ctx.strokeStyle = o.legs || '#4a3b5c'; ctx.lineWidth = 7.5; ctx.lineCap = 'round';
@@ -1048,7 +1081,7 @@ function drawCollectible(c) {
   ctx.save(); ctx.translate(c.x, c.y + bobY);
   const pulse = 0.5 + Math.sin(S.t * 3.4 + c.phase) * 0.5;
   ctx.fillStyle = 'rgba(255,225,150,' + (0.22 + pulse * 0.22) + ')';
-  ctx.beginPath(); ctx.arc(0, -8, 24 + pulse * 6, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -8, 19 + pulse * 5, 0, 7); ctx.fill();
   shadow(0, 8 - bobY, 13);
   if (c.kind === 'pearl') {
     // open clam with a glowing pearl
@@ -1079,7 +1112,7 @@ function drawCollectible(c) {
     ctx.strokeStyle = '#fdf6e3'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, 16); ctx.quadraticCurveTo(8, 28, -4, 38); ctx.stroke();
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = pick(['#ef476f', '#06d6a0', '#ffd166']);
+      ctx.fillStyle = ['#ef476f', '#06d6a0', '#ffd166'][i % 3];
       ctx.beginPath(); ctx.arc(Math.sin(i * 2.2) * 6, 24 + i * 7, 3.4, 0, 7); ctx.fill();
     }
   }
@@ -1103,8 +1136,14 @@ function render() {
   if (flood > 0.02) {
     for (const s of SEABEDS) {
       if (!inView(s.x, s.y, s.rx)) continue;
-      ctx.fillStyle = 'rgba(38,140,175,' + (flood * 0.62) + ')';
-      ctx.beginPath(); ctx.ellipse(s.x, s.y, s.rx * (0.55 + flood * 0.45), s.ry * (0.55 + flood * 0.45), 0, 0, 7); ctx.fill();
+      const fg = ctx.createRadialGradient(s.x, s.y, s.rx * 0.2, s.x, s.y, s.rx * (0.6 + flood * 0.45));
+      fg.addColorStop(0, 'rgba(38,140,175,' + (flood * 0.6) + ')');
+      fg.addColorStop(0.8, 'rgba(38,140,175,' + (flood * 0.42) + ')');
+      fg.addColorStop(1, 'rgba(38,140,175,0)');
+      ctx.fillStyle = fg;
+      ctx.save(); ctx.translate(s.x, s.y); ctx.scale(1, s.ry / s.rx); ctx.translate(-s.x, -s.y);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.rx * (0.6 + flood * 0.45), 0, 7); ctx.fill();
+      ctx.restore();
     }
     // roads drown last, glinting under the water
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1114,8 +1153,8 @@ function render() {
     }
   }
   // animated wave sparkle on open water
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-  for (let i = 0; i < 130; i++) {
+  ctx.strokeStyle = 'rgba(255,255,255,0.20)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
     const wx = view.x + ((i * 373 + Math.floor(S.t * 14)) % Math.max(1, Math.floor(view.w)));
     const wy = view.y + ((i * 619) % Math.max(1, Math.floor(view.h)));
     if (isLand(wx, wy)) continue;
@@ -1135,8 +1174,11 @@ function render() {
   const routeTo = target || S.waypoint;
   if (routeTo && !S.won) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,209,102,0.95)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.setLineDash([4, 20]); ctx.lineDashOffset = -S.t * 46;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(120,72,10,0.55)'; ctx.lineWidth = 9;
+    ctx.setLineDash([1, 22]); ctx.lineDashOffset = -S.t * 46;
+    ctx.beginPath(); ctx.moveTo(S.px, S.py - 6); ctx.lineTo(routeTo.x, routeTo.y - 6); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,209,102,0.98)'; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.moveTo(S.px, S.py - 6); ctx.lineTo(routeTo.x, routeTo.y - 6); ctx.stroke();
     ctx.setLineDash([]);
     const ang = Math.atan2(routeTo.y - S.py, routeTo.x - S.px);
@@ -1181,7 +1223,7 @@ function render() {
 
   // landmark name labels (always legible, above the art)
   for (const l of LANDMARKS) {
-    if (!inView(l.x, l.y, 200)) continue;
+    if (l.x < view.x + 40 || l.x > view.x + view.w - 40 || l.y < view.y + 120 || l.y > view.y + view.h - 330) continue;
     const discovered = S.discovered.has(l.id);
     pill(l.x, l.y - (l.kind === 'tree' ? 286 : l.kind === 'lighthouse' ? 252 : 196),
       (discovered ? '◆ ' : '? ') + l.name, { size: 17, bold: true, bg: discovered ? 'rgba(16,42,54,0.85)' : 'rgba(70,60,50,0.8)' });
@@ -1216,21 +1258,21 @@ function render() {
   ctx.globalAlpha = 1;
   for (const f of S.fireworks) {
     const r = f.t * 190, alpha = clamp(1.4 - f.t, 0, 1);
-    for (let i = 0; i < 26; i++) {
-      const a = i / 26 * 6.28;
+    for (let i = 0; i < 34; i++) {
+      const a = i / 34 * 6.28;
       ctx.globalAlpha = alpha;
       ctx.fillStyle = f.color;
       ctx.beginPath();
-      ctx.arc(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r + f.t * f.t * 60, 3.6, 0, 7);
+      ctx.arc(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r + f.t * f.t * 60, 6.2, 0, 7);
       ctx.fill();
     }
   }
   ctx.globalAlpha = 1;
 
   // day / dusk / night wash
-  const sun = Math.sin(S.dayT * Math.PI * 2 - Math.PI / 2); // -1 night .. 1 noon
+  const sun = Math.sin(S.dayT * Math.PI * 2); // 0 at 06:00 sunrise, 1 at noon, -1 at midnight
   if (sun < 0.25) {
-    const night = clamp((0.25 - sun) / 1.1, 0, 0.52);
+    const night = clamp((0.25 - sun) / 1.1, 0, 0.40);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = 'rgba(18,24,64,' + night + ')'; ctx.fillRect(0, 0, VW, VH);
     if (sun < 0.05) { // stars + moon
@@ -1257,11 +1299,11 @@ function render() {
 
 function drawPlayer() {
   if (S.mode === 'boat') {
-    drawSkiff(S.px, S.py, S.boat.angle, '#c9403d', true);
-    drawPerson(S.px - Math.cos(S.boat.angle) * 6, S.py - 4, '#c9403d', S.face, 0, { still: true, hat: 'straw', scarf: '#ffd166', pack: true, scale: 0.94 });
+    drawSkiff(S.px, S.py, S.boat.angle, '#c9403d', true, 1.38);
+    drawPerson(S.px - Math.cos(S.boat.angle) * 14, S.py - 2, '#c9403d', S.face, 0, { still: true, hat: 'straw', scarf: '#ffd166', pack: true, scale: 0.94 });
   } else if (S.mode === 'cart') {
     drawCart(S.px, S.py, S.face, S.moving);
-    drawPerson(S.px + 30 * S.face, S.py - 8, '#c9403d', S.face, S.walkPhase, { still: !S.moving, hat: 'straw', scarf: '#ffd166', pack: true, scale: 0.96 });
+    drawPerson(S.px + 16 * S.face, S.py - 16, '#c9403d', S.face, S.walkPhase, { still: !S.moving, hat: 'straw', scarf: '#ffd166', pack: true, scale: 0.96 });
   } else {
     // wading ripples
     if (!isLand(S.px, S.py)) {
@@ -1322,10 +1364,10 @@ function bar(x, y, w, frac, color, label) {
   ctx.fillText(label, x + 9, y + 8);
 }
 function tideLabel() {
-  if (S.tide < -0.55) return 'LOW TIDE — salt roads open';
-  if (S.tide < 0.1) return 'Tide turning… roads flooding';
-  if (S.tide < 0.65) return 'HIGH TIDE — sail the drowned roads';
-  return 'FULL TIDE — only skiffs cross';
+  if (S.tide < -0.55) return 'LOW TIDE · roads open';
+  if (S.tide < 0.1) return 'Tide turning… flooding';
+  if (S.tide < 0.65) return 'HIGH TIDE · sail!';
+  return 'FULL TIDE · skiffs only';
 }
 function clockLabel() {
   const hours = (S.dayT * 24 + 6) % 24;
@@ -1334,7 +1376,7 @@ function clockLabel() {
 }
 function drawHUD() {
   // title + vitals + satchel (top-left)
-  panel(16, 14, 336, 158);
+  panel(16, 14, 336, 176);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd166'; ctx.font = '700 27px Georgia, serif';
   ctx.fillText('SALTROAD ATLAS', 34, 50);
@@ -1343,14 +1385,14 @@ function drawHUD() {
   bar(34, 84, 300, S.health / 100, '#ef6f6c', '♥ HEALTH  ' + Math.round(S.health));
   bar(34, 106, 300, S.stamina / 100, '#7fd069', '⚡ STAMINA  ' + Math.round(S.stamina));
   ctx.font = '700 16.5px Verdana, sans-serif'; ctx.fillStyle = '#fdf6e3';
-  ctx.fillText('◯ ' + S.pearls + ' pearls    🐚 ' + S.shells + '    🪁 ' + S.kites + '    🪙 ' + S.coins, 34, 152);
+  ctx.fillText('◯ ' + S.pearls + ' pearls    🐚 ' + S.shells + '    🪁 ' + S.kites + '    🪙 ' + S.coins, 34, 150);
   ctx.fillStyle = 'rgba(253,246,227,0.8)'; ctx.font = '13.5px Verdana, sans-serif';
   ctx.fillText('◆ ' + S.discovered.size + '/' + LANDMARKS.length + ' landmarks charted · ' +
-    (S.mode === 'foot' ? 'on foot' : S.mode === 'cart' ? 'salt cart' : 'skiff under sail'), 34, 168 - 2);
+    (S.mode === 'foot' ? 'on foot' : S.mode === 'cart' ? 'salt cart' : 'skiff under sail'), 34, 172);
 
   // minimap + tide gauge (top-right)
   const mm = { x: VW - 276, y: 14, w: 260, h: 176 };
-  panel(mm.x - 8, mm.y - 8, mm.w + 16, mm.h + 74);
+  panel(mm.x - 8, mm.y - 8, mm.w + 16, mm.h + 78);
   drawMiniMap(mm.x, mm.y, mm.w, mm.h, false);
   ctx.fillStyle = '#ffd166'; ctx.font = '700 15px Verdana, sans-serif'; ctx.textAlign = 'left';
   ctx.fillText('🕐 ' + clockLabel() + '   ' + tideLabel(), mm.x, mm.y + mm.h + 26);
@@ -1456,7 +1498,7 @@ function drawMiniMap(x, y, w, h, big) {
   const sea = ctx.createLinearGradient(x, y, x + w, y + h);
   sea.addColorStop(0, '#1d7d99'); sea.addColorStop(1, '#0f5578');
   ctx.fillStyle = sea; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(232,217,174,0.85)';
+  ctx.fillStyle = 'rgba(232,217,174,0.5)';
   for (const s of SEABEDS) { ctx.beginPath(); ctx.ellipse(x + s.x * sx, y + s.y * sy, s.rx * sx, s.ry * sy, 0, 0, 7); ctx.fill(); }
   // salt roads
   ctx.strokeStyle = '#fdf6e3'; ctx.lineWidth = big ? 3.4 : 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1507,19 +1549,20 @@ function drawMiniMap(x, y, w, h, big) {
 }
 
 function mapRect() {
-  const w = Math.min(VW - 120, 1060), h = w * WORLD.h / WORLD.w;
-  return { x: VW / 2 - w / 2, y: VH / 2 - h / 2 + 16, w, h: Math.min(h, VH - 150) };
+  const h = Math.min(VH - 196, (VW - 140) * WORLD.h / WORLD.w);
+  const w = h * WORLD.w / WORLD.h;
+  return { x: VW / 2 - w / 2, y: VH / 2 - h / 2 + 22, w, h };
 }
 function drawAtlas() {
-  ctx.fillStyle = 'rgba(8,26,38,0.78)'; ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = 'rgba(8,26,38,0.86)'; ctx.fillRect(0, 0, VW, VH);
   const m = mapRect();
   // parchment frame
   ctx.fillStyle = '#f3e5c8';
-  roundRect(m.x - 26, m.y - 64, m.w + 52, m.h + 118, 18); ctx.fill();
+  roundRect(m.x - 26, m.y - 64, m.w + 52, m.h + 136, 18); ctx.fill();
   ctx.strokeStyle = '#8a6a42'; ctx.lineWidth = 3;
-  roundRect(m.x - 26, m.y - 64, m.w + 52, m.h + 118, 18); ctx.stroke();
+  roundRect(m.x - 26, m.y - 64, m.w + 52, m.h + 136, 18); ctx.stroke();
   ctx.strokeStyle = 'rgba(138,106,66,0.5)'; ctx.lineWidth = 1.4;
-  roundRect(m.x - 16, m.y - 54, m.w + 32, m.h + 98, 14); ctx.stroke();
+  roundRect(m.x - 16, m.y - 54, m.w + 32, m.h + 116, 14); ctx.stroke();
   ctx.fillStyle = '#4c3420'; ctx.textAlign = 'center';
   ctx.font = '700 30px Georgia, serif';
   ctx.fillText('✦  ATLAS OF THE VEYRA SHOALS  ✦', VW / 2, m.y - 24);
@@ -1543,20 +1586,21 @@ function drawAtlas() {
   ctx.textAlign = 'left'; ctx.fillStyle = '#4c3420';
   ctx.font = '700 15px Verdana, sans-serif';
   const ly = m.y + m.h + 30;
-  ctx.fillText('— salt road (low tide)     ★ quest     ◆ charted landmark     ● your waypoint     ➤ you', m.x, ly);
+  ctx.fillText('— salt road (low tide)   ★ quest   ◆ charted   ● waypoint   ➤ you', m.x, ly);
+  ctx.textAlign = 'right'; ctx.font = '700 13.5px Verdana, sans-serif';
+  ctx.fillText('M — close · click — pin waypoint', m.x + m.w, ly);
+  ctx.textAlign = 'left';
   ctx.font = 'italic 15.5px Georgia, serif';
   const q = questTarget();
   ctx.fillText(q ? 'Current quest: ' + q.title + ' — ' + q.text : 'The atlas is complete. The shoals are yours.',
     m.x, ly + 24);
-  ctx.textAlign = 'right'; ctx.font = '700 14px Verdana, sans-serif';
-  ctx.fillText('M — close atlas · click — pin waypoint', m.x + m.w, ly + 24);
-  ctx.textAlign = 'left';
+
 }
 
 function drawWin() {
   const a = clamp(S.winT / 1.2, 0, 1);
   ctx.fillStyle = 'rgba(10,30,46,' + (a * 0.45) + ')'; ctx.fillRect(0, 0, VW, VH);
-  const w = Math.min(720, VW - 60), h = 330, x = VW / 2 - w / 2, y = VH / 2 - h / 2 - 30;
+  const w = Math.min(640, VW - 60), h = 318, x = VW / 2 - w / 2, y = VH / 2 - h / 2 + 56;
   ctx.globalAlpha = a;
   ctx.fillStyle = '#fdf6e3'; roundRect(x, y, w, h, 22); ctx.fill();
   ctx.strokeStyle = '#c98f3d'; ctx.lineWidth = 4; roundRect(x, y, w, h, 22); ctx.stroke();
@@ -1573,9 +1617,9 @@ function drawWin() {
   ctx.fillText('◆ ' + S.discovered.size + '/' + LANDMARKS.length + ' landmarks    🐚 ' + S.shells +
     ' shells    🪁 ' + S.kites + ' kites    🪙 ' + S.coins + ' coins', VW / 2, y + 216);
   // stars row
-  for (let i = 0; i < 5; i++) drawStar(VW / 2 - 96 + i * 48, y + 258, 17, '#ffd166');
+  for (let i = 0; i < 5; i++) drawStar(VW / 2 - 96 + i * 48, y + 250, 17, '#ffd166');
   ctx.font = '15.5px Verdana, sans-serif'; ctx.fillStyle = '#6e5232';
-  ctx.fillText('Keep exploring — the tide always brings another road. (M for your atlas)', VW / 2, y + 300);
+  ctx.fillText('Keep exploring — the tide always brings another road. (M for your atlas)', VW / 2, y + 294);
   ctx.globalAlpha = 1;
 }
 
@@ -1585,17 +1629,20 @@ function stageShot(n) {
   if (n === 1) {
     // Hero shot: low-tide morning on the salt road outside Brinegate,
     // riding the cart past Mira, crabs, pearls and the harbour.
-    S.dayT = 0.30; S.px = 880; S.py = 1360; S.face = 1; S.mode = 'cart';
+    S.dayT = 0.10; S.tideT = 0.02; S.px = 935; S.py = 1298; S.face = 1; S.mode = 'cart';
     S.cart.x = S.px; S.cart.y = S.py; S.boat.x = 905; S.boat.y = 1565;
     S.quest = 1; S.pearls = 3; S.shells = 4; S.kites = 1; S.coins = 37;
     S.discovered = new Set(['port', 'light', 'market', 'mother']);
-    S.camX = 830; S.camY = 1330; S.zoom = 0.92;
-    npcs[0].x = 735; npcs[0].y = 1425; npcs[0].tx = 735; npcs[0].ty = 1425; npcs[0].wait = 999;
-    npcs[1].x = 980; npcs[1].y = 1285; npcs[1].tx = 980; npcs[1].ty = 1285; npcs[1].wait = 999;
+    S.camX = 850; S.camY = 1320; S.zoom = 0.92;
+    npcs[0].x = 712; npcs[0].y = 1408; npcs[0].tx = 712; npcs[0].ty = 1408; npcs[0].wait = 999;
+    npcs[1].x = 1092; npcs[1].y = 1218; npcs[1].tx = 1092; npcs[1].ty = 1218; npcs[1].wait = 999;
+    collectibles[0].x = 1120; collectibles[0].y = 1150; collectibles[0].taken = false;
+    collectibles[1].x = 820; collectibles[1].y = 1130; collectibles[1].taken = false;
+    crabs[0].x = 1010; crabs[0].y = 1370; crabs[1].x = 1180; crabs[1].y = 1300;
     toast('Low tide! The salt road to Tidewheel Flats is open.');
   } else if (n === 2) {
     // The full atlas: every landmark, the gold route, quest summary.
-    S.dayT = 0.34; S.px = 1180; S.py = 1180; S.face = 1; S.mode = 'foot';
+    S.dayT = 0.16; S.tideT = 0.12; S.px = 1180; S.py = 1180; S.face = 1; S.mode = 'foot';
     S.quest = 3; S.pearls = 0; S.shells = 7; S.kites = 3; S.coins = 58;
     S.discovered = new Set(['port', 'light', 'market', 'mother', 'mill', 'pine']);
     S.waypoint = { x: 2150, y: 1600 };
@@ -1603,24 +1650,24 @@ function stageShot(n) {
   } else if (n === 3) {
     // High-tide golden hour: sailing the drowned road to the Coral Bell,
     // mangrove isle and salt cathedral in frame, gulls overhead.
-    S.dayT = 0.545; S.px = 1830; S.py = 1275; S.face = 1; S.mode = 'boat';
+    S.dayT = 0.46; S.tideT = 0.5; S.px = 1695; S.py = 1212; S.face = 1; S.mode = 'boat';
     S.boat.x = S.px; S.boat.y = S.py; S.boat.angle = 0.22;
     S.quest = 3; S.shells = 9; S.kites = 4; S.coins = 71;
     S.discovered = new Set(['port', 'light', 'market', 'mother', 'mill', 'pine', 'bell']);
-    S.camX = 1900; S.camY = 1300; S.zoom = 0.9;
+    S.camX = 1870; S.camY = 1290; S.zoom = 0.9;
     npcs[7].x = 1400; npcs[7].y = 1660; npcs[7].wait = 999;
     toast('High tide — the salt road sleeps under the sea. Sail on!');
   } else if (n === 4) {
     // Climax: festival night at the Dune Observatory, atlas complete.
-    S.dayT = 0.78; S.px = 2350; S.py = 700; S.face = 1; S.mode = 'foot';
+    S.dayT = 0.62; S.tideT = 0.06; S.px = 2350; S.py = 770; S.face = 1; S.mode = 'foot';
     S.quest = 6; S.questDone = true; S.won = true; S.winT = 3; S.bellRung = true;
     S.shells = 14; S.kites = 7; S.coins = 112;
     S.discovered = new Set(LANDMARKS.map(l => l.id));
-    S.camX = 2350; S.camY = 660; S.zoom = 0.95;
-    npcs[6].x = 2265; npcs[6].y = 712; npcs[6].wait = 999;
-    npcs[2].x = 2455; npcs[2].y = 718; npcs[2].wait = 999;
+    S.camX = 2350; S.camY = 700; S.zoom = 0.95;
+    npcs[6].x = 2258; npcs[6].y = 782; npcs[6].wait = 999;
+    npcs[2].x = 2458; npcs[2].y = 788; npcs[2].wait = 999;
     for (let i = 0; i < 7; i++)
-      S.fireworks.push({ x: 2350 + (i - 3) * 210, y: 330 + (i % 3) * 60, t: 0.35 + i * 0.09, color: ['#ffd166', '#ff8fa3', '#7fe0d4', '#c39bff'][i % 4] });
+      S.fireworks.push({ x: 2350 + (i - 3) * 250, y: 445 + (i % 3) * 42, t: 0.3 + i * 0.1, color: ['#ffd166', '#ff8fa3', '#7fe0d4', '#c39bff'][i % 4] });
   }
   // freeze the clock in shot mode so staging stays exact
   S.shotMode = true;
@@ -1635,10 +1682,10 @@ function frame(now) {
   last = now;
   if (S.shotMode) {
     // keep the staged scene alive (waves, gulls, sparkle) without moving the clock
-    const dayT = S.dayT;
+    const dayT = S.dayT, tideT = S.tideT;
     update(dt);
-    S.dayT = dayT;
-    S.tide = Math.sin(S.dayT * Math.PI * 4 - Math.PI / 2);
+    S.dayT = dayT; S.tideT = tideT;
+    S.tide = Math.sin(S.tideT * Math.PI * 2 - Math.PI / 2);
     if (S.won) S.winT = Math.max(S.winT, 3);
   } else {
     update(dt);
