@@ -43,6 +43,11 @@ the world you can cross — and how.
 - **Things to gather** — glowing salt pearls in open clams, spiral
   shells along the shores, lost festival kites, plus crabs, gulls,
   tide pools and coral gardens for company.
+- **A living sky** — cloud shadows roll over land and sea, the skiff
+  leaves a foam wake, the cart kicks up salt dust, and lanterns along
+  every salt road light themselves as the sun drops, so the causeways
+  glow on the ride home. The atlas marks each landmark with its own
+  glyph — lighthouse stripes, mill wheel, coral bell, observatory dome.
 
 ## Controls
 

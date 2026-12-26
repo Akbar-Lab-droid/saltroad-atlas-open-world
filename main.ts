@@ -1,8 +1,14 @@
 // Saltroad Atlas is an open-world tide-crossing game set in the Veyra
-// Shoals: you chart salt roads between shrinking islands, watching the
-// water rise and fall to decide when a crossing is safe. The whole game
-// lives in game/index.html as a single static page that works offline,
-// with no libraries and no network requests at all.
+// Shoals: eleven landmarks, six quests and eight tide-keepers across
+// ten isles, crossed on foot, by salt cart and by skiff as the sea
+// drains and returns twice a day. The game is static files under
+// game/ — index.html plus one small script per system in game/src/
+// (world data, terrain, people, quests, simulation, rendering, HUD,
+// atlas) — drawn entirely with canvas paths, working offline with
+// no libraries and no network requests at all. A bold gold route
+// ribbon leads to every objective, lanterns light the salt roads at
+// dusk, cloud shadows roll over the shoals, and the parchment atlas
+// marks each landmark with its own glyph.
 //
 // This file is only the hand-in program, not the game. It copies game/
 // and screenshots/ into the output directory and writes dossier.json

@@ -6,7 +6,7 @@
    where the sea drains twice a day. At low tide you walk and
    cart across the exposed seabed on white salt roads; at high
    tide the roads drown and only your skiff can cross. Chart
-   ten landmarks, help the tide-keepers, and ring the Coral
+   eleven landmarks, help the tide-keepers, and ring the Coral
    Bell before the festival at the Dune Observatory.
    Everything is drawn with canvas paths. No assets, no network.
    ============================================================ */

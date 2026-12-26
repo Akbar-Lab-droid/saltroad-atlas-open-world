@@ -1,6 +1,7 @@
 // Saltroad Atlas — the main render pass: sea, route, world, labels, sky.
 /* ---------- main render ---------- */
 function render() {
+  const sun = Math.sin(S.dayT * Math.PI * 2); // 0 sunrise, 1 noon, -1 midnight
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#0f5578'; ctx.fillRect(0, 0, VW, VH);
   ctx.translate(VW / 2, VH / 2);
@@ -49,34 +50,38 @@ function render() {
     ctx.beginPath(); ctx.ellipse(isl.x, isl.y + 6, isl.rx + 16 + Math.sin(S.t * 1.8 + isl.x) * 5, isl.ry + 13, 0, 0, 7); ctx.stroke();
   }
 
-  // quest route: animated dashed gold line + chevrons to the objective
+  // quest route: a bold gold ribbon the eye can follow across the whole
+  // frame — dark casing, bright core, marching chevrons to the objective
   const target = questTarget();
   const routeTo = target || S.waypoint;
   if (routeTo && !S.won) {
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(120,72,10,0.55)'; ctx.lineWidth = 9;
-    ctx.setLineDash([1, 22]); ctx.lineDashOffset = -S.t * 46;
+    ctx.setLineDash([30, 16]); ctx.lineDashOffset = -S.t * 70;
+    ctx.strokeStyle = 'rgba(110,58,6,0.85)'; ctx.lineWidth = 15;
     ctx.beginPath(); ctx.moveTo(S.px, S.py - 6); ctx.lineTo(routeTo.x, routeTo.y - 6); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,209,102,0.98)'; ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(255,190,60,0.98)'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(S.px, S.py - 6); ctx.lineTo(routeTo.x, routeTo.y - 6); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,246,214,0.95)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(S.px, S.py - 6); ctx.lineTo(routeTo.x, routeTo.y - 6); ctx.stroke();
     ctx.setLineDash([]);
     const ang = Math.atan2(routeTo.y - S.py, routeTo.x - S.px);
     const dTotal = dist(S.px, S.py, routeTo.x, routeTo.y);
-    ctx.fillStyle = '#ffd166';
-    for (let d = 90; d < Math.min(dTotal - 40, 900); d += 120) {
+    for (let d = 135; d < Math.min(dTotal - 30, 1100); d += 110) {
       const cx = S.px + Math.cos(ang) * d, cy = S.py - 6 + Math.sin(ang) * d;
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
-      ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(-10, -13); ctx.lineTo(-2, 0); ctx.lineTo(-10, 13); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.strokeStyle = 'rgba(110,58,6,0.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(-14, -18); ctx.lineTo(-3, 0); ctx.lineTo(-14, 18); ctx.closePath();
+      ctx.fill(); ctx.stroke();
       ctx.restore();
     }
     // beacon pillar + bouncing star at the objective
-    const bg = ctx.createLinearGradient(0, routeTo.y - 260, 0, routeTo.y);
-    bg.addColorStop(0, 'rgba(255,209,102,0)'); bg.addColorStop(1, 'rgba(255,209,102,0.4)');
-    ctx.fillStyle = bg; ctx.fillRect(routeTo.x - 17, routeTo.y - 260, 34, 260);
-    ctx.strokeStyle = 'rgba(255,209,102,0.9)'; ctx.lineWidth = 3.4;
-    ctx.beginPath(); ctx.ellipse(routeTo.x, routeTo.y, 44 + Math.sin(S.t * 3.4) * 7, 17 + Math.sin(S.t * 3.4) * 3, 0, 0, 7); ctx.stroke();
-    drawStar(routeTo.x, routeTo.y - 96 + Math.sin(S.t * 3) * 9, 23, '#ffd166');
+    const bg = ctx.createLinearGradient(0, routeTo.y - 300, 0, routeTo.y);
+    bg.addColorStop(0, 'rgba(255,209,102,0)'); bg.addColorStop(1, 'rgba(255,209,102,0.5)');
+    ctx.fillStyle = bg; ctx.fillRect(routeTo.x - 24, routeTo.y - 300, 48, 300);
+    ctx.strokeStyle = 'rgba(255,209,102,0.95)'; ctx.lineWidth = 4.4;
+    ctx.beginPath(); ctx.ellipse(routeTo.x, routeTo.y, 56 + Math.sin(S.t * 3.4) * 8, 21 + Math.sin(S.t * 3.4) * 3, 0, 0, 7); ctx.stroke();
+    drawStar(routeTo.x, routeTo.y - 104 + Math.sin(S.t * 3) * 9, 30, '#ffd166');
     ctx.restore();
   }
   if (S.waypoint && target) { // player's own pin
@@ -101,18 +106,65 @@ function render() {
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.fn();
 
+  // drifting cloud shadows: slow soft shade rolling over land and sea
+  ctx.fillStyle = 'rgba(10,40,60,0.05)';
+  for (let i = 0; i < 7; i++) {
+    const cx = ((i * 613 + S.t * 26) % (WORLD.w + 700)) - 350;
+    const cy = 260 + (i * 379) % (WORLD.h - 420);
+    if (!inView(cx, cy, 420)) continue;
+    for (const [ox, oy, rx] of [[0, 0, 260], [-170, 36, 165], [180, 30, 180]]) {
+      ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, rx, rx * 0.34, 0, 0, 7); ctx.fill();
+    }
+  }
+  // salt-road lanterns: posts along every causeway, lit as the sun drops
+  const lampGlow = clamp((0.45 - sun) / 0.7, 0, 1);
+  for (const road of ROADS) {
+    for (let i = 0; i < road.length - 1; i++) {
+      const [ax, ay] = road[i], [bx, by] = road[i + 1], L = dist(ax, ay, bx, by);
+      for (let d = 150, k = 0; d < L; d += 300, k++) {
+        const t = d / L, side = k % 2 ? 1 : -1;
+        const lx = lerp(ax, bx, t) + (-(by - ay) / L) * 40 * side;
+        const ly = lerp(ay, by, t) + ((bx - ax) / L) * 40 * side;
+        if (!inView(lx, ly, 130)) continue;
+        if (lampGlow > 0.03) {
+          const lg = ctx.createRadialGradient(lx, ly - 44, 4, lx, ly - 44, 72);
+          lg.addColorStop(0, 'rgba(255,190,90,' + (0.34 * lampGlow) + ')');
+          lg.addColorStop(1, 'rgba(255,190,90,0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(lx, ly - 44, 72, 0, 7); ctx.fill();
+        }
+        ctx.strokeStyle = '#5d4226'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly - 46); ctx.stroke();
+        ctx.fillStyle = lampGlow > 0.03 ? '#ffd98a' : '#e8dcc0';
+        ctx.strokeStyle = '#5d4226'; ctx.lineWidth = 2.4;
+        roundRect(lx - 8, ly - 60, 16, 19, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8a3b2e';
+        ctx.beginPath(); ctx.moveTo(lx - 12, ly - 60); ctx.lineTo(lx, ly - 72); ctx.lineTo(lx + 12, ly - 60); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
   // landmark name labels (always legible, above the art)
   for (const l of LANDMARKS) {
     if (l.x < view.x + 40 || l.x > view.x + view.w - 40 || l.y < view.y + 120 || l.y > view.y + view.h - 170) continue;
     const discovered = S.discovered.has(l.id);
-    pill(l.x, l.y - (l.kind === 'tree' ? 286 : l.kind === 'lighthouse' ? 252 : 196),
-      (discovered ? '◆ ' : '? ') + l.name, { size: 17, bold: true, bg: discovered ? 'rgba(16,42,54,0.85)' : 'rgba(70,60,50,0.8)' });
+    let ly = l.y - (l.kind === 'tree' ? 286 : l.kind === 'lighthouse' ? 252 : 196);
+    // never let a label hide under the compass ribbon (top-centre HUD)
+    const screenY = (ly - S.camY) * S.zoom + VH / 2;
+    const screenX = (l.x - S.camX) * S.zoom + VW / 2;
+    if (screenY < 92 && screenX > VW / 2 - 260 && screenX < VW / 2 + 260)
+      ly += (92 - screenY) / S.zoom;
+    pill(l.x, ly, (discovered ? '◆ ' : '? ') + l.name,
+      { size: 17, bold: true, bg: discovered ? 'rgba(16,42,54,0.85)' : 'rgba(70,60,50,0.8)' });
   }
-  // NPC name tags when close-ish
-  for (const n of npcs) {
-    if (dist(S.px, S.py, n.x, n.y) < 430)
-      pill(n.x, n.y - 96, n.name, { size: 14.5, bg: 'rgba(60,44,30,0.82)', border: 'rgba(255,240,210,0.7)' });
-  }
+  // NPC name tags when close-ish, staggered so a crowd never stacks labels
+  const tagged = npcs.filter(n => dist(S.px, S.py, n.x, n.y) < 430)
+    .sort((a, b) => a.x - b.x);
+  tagged.forEach((n, i) => {
+    const crowded = tagged.some((m, j) => j !== i && Math.abs(m.x - n.x) < 175 && Math.abs(m.y - n.y) < 90);
+    pill(n.x, n.y - (crowded && i % 2 ? 142 : 96), n.name,
+      { size: 14.5, bg: 'rgba(60,44,30,0.82)', border: 'rgba(255,240,210,0.7)' });
+  });
   // objective name over the beacon, above trees and roofs
   if (routeTo && !S.won && inView(routeTo.x, routeTo.y, 60))
     pill(routeTo.x + 30, routeTo.y - 146, '★ ' + (target ? target.title : 'Your waypoint'),
@@ -154,7 +206,6 @@ function render() {
   ctx.globalAlpha = 1;
 
   // day / dusk / night wash
-  const sun = Math.sin(S.dayT * Math.PI * 2); // 0 at 06:00 sunrise, 1 at noon, -1 at midnight
   if (sun < 0.25) {
     const night = clamp((0.25 - sun) / 1.1, 0, 0.40);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -183,9 +234,28 @@ function render() {
 
 function drawPlayer() {
   if (S.mode === 'boat') {
+    // foam wake trailing the skiff, so a still frame still reads as sailing
+    ctx.save(); ctx.translate(S.px, S.py); ctx.rotate(S.boat.angle);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      ctx.lineWidth = 4 - i * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-36 - i * 26, 0);
+      ctx.quadraticCurveTo(-64 - i * 28, -13 - i * 7, -104 - i * 30, -24 - i * 10);
+      ctx.moveTo(-36 - i * 26, 0);
+      ctx.quadraticCurveTo(-64 - i * 28, 13 + i * 7, -104 - i * 30, 24 + i * 10);
+      ctx.stroke();
+    }
+    ctx.restore();
     drawSkiff(S.px, S.py, S.boat.angle, '#c9403d', true, 1.38);
     drawPerson(S.px - Math.cos(S.boat.angle) * 14, S.py - 2, '#c9403d', S.face, 0, { still: true, hat: 'straw', scarf: '#ffd166', pack: true, scale: 0.94 });
   } else if (S.mode === 'cart') {
+    // salt dust kicked up behind the wheels
+    ctx.fillStyle = 'rgba(244,236,214,0.55)';
+    for (let i = 0; i < 6; i++) {
+      const dx = -S.face * (44 + i * 22), dy = 12 - (i % 3) * 7;
+      ctx.beginPath(); ctx.ellipse(S.px + dx, S.py + dy, 13 - i * 1.4, 7 - i * 0.7, 0, 0, 7); ctx.fill();
+    }
     drawCart(S.px, S.py, S.face, S.moving);
     drawPerson(S.px + 16 * S.face, S.py - 16, '#c9403d', S.face, S.walkPhase, { still: !S.moving, hat: 'straw', scarf: '#ffd166', pack: true, scale: 0.96 });
   } else {

@@ -73,23 +73,31 @@ function drawMiniMap(x, y, w, h, big) {
   // route to objective
   const target = questTarget();
   if (target && !S.won) {
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = big ? 4 : 2.6;
-    ctx.setLineDash([7, 7]); ctx.lineDashOffset = -S.t * 26;
+    ctx.setLineDash([9, 7]); ctx.lineDashOffset = -S.t * 30; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(110,58,6,0.9)'; ctx.lineWidth = big ? 8 : 5;
+    ctx.beginPath();
+    ctx.moveTo(x + S.px * sx, y + S.py * sy);
+    ctx.lineTo(x + target.x * sx, y + target.y * sy);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = big ? 4.6 : 3;
     ctx.beginPath();
     ctx.moveTo(x + S.px * sx, y + S.py * sy);
     ctx.lineTo(x + target.x * sx, y + target.y * sy);
     ctx.stroke(); ctx.setLineDash([]);
-    drawStar(x + target.x * sx, y + target.y * sy, big ? 15 : 10, '#ffd166');
+    drawStar(x + target.x * sx, y + target.y * sy, big ? 17 : 11, '#ffd166');
   }
   if (S.waypoint) {
     ctx.fillStyle = '#ef476f';
     ctx.beginPath(); ctx.arc(x + S.waypoint.x * sx, y + S.waypoint.y * sy, big ? 7 : 5, 0, 7); ctx.fill();
   }
-  // landmark dots
+  // landmark dots — on the big atlas each one wears its own little glyph:
+  // lighthouse stripes, a mill wheel, the coral bell, observatory dome…
   for (const l of LANDMARKS) {
+    const lx = x + l.x * sx, ly = y + l.y * sy;
+    if (big) drawAtlasGlyph(l.kind, lx, ly + 16, S.discovered.has(l.id));
     ctx.fillStyle = S.discovered.has(l.id) ? '#ffffff' : 'rgba(255,255,255,0.45)';
     ctx.strokeStyle = '#0d2634'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(x + l.x * sx, y + l.y * sy, big ? 5.5 : 3.6, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(lx, ly, big ? 5.5 : 3.6, 0, 7); ctx.fill(); ctx.stroke();
   }
   // player arrow
   ctx.save();
@@ -105,6 +113,74 @@ function drawMiniMap(x, y, w, h, big) {
   roundRect(x, y, w, h, 10); ctx.stroke();
 }
 
+function drawAtlasGlyph(kind, x, y, charted) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.globalAlpha = charted ? 1 : 0.78;
+  ctx.lineWidth = 2; ctx.strokeStyle = '#4c3420'; ctx.lineCap = 'round';
+  if (kind === 'lighthouse') {
+    ctx.fillStyle = '#fdf6e3'; ctx.beginPath();
+    ctx.moveTo(-6, 12); ctx.lineTo(-4, -12); ctx.lineTo(4, -12); ctx.lineTo(6, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c9403d'; ctx.fillRect(-5, -6, 10, 5); ctx.fillRect(-5.6, 3, 11.2, 5);
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(0, -15, 4, 0, 7); ctx.fill(); ctx.stroke();
+  } else if (kind === 'mill') {
+    ctx.fillStyle = '#fdf6e3'; ctx.fillRect(-7, -4, 14, 16); ctx.strokeRect(-7, -4, 14, 16);
+    ctx.fillStyle = '#c9403d'; ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(0, -13); ctx.lineTo(9, -4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#7a5a38'; ctx.lineWidth = 2.6;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + 0.6;
+      ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(Math.cos(a) * 13, 4 + Math.sin(a) * 13); ctx.stroke();
+    }
+  } else if (kind === 'bell') {
+    ctx.fillStyle = '#e9a13b'; ctx.beginPath();
+    ctx.moveTo(-9, 9); ctx.quadraticCurveTo(-9, -8, 0, -11); ctx.quadraticCurveTo(9, -8, 9, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillRect(-11, 9, 22, 4); ctx.beginPath(); ctx.arc(0, 16, 3.4, 0, 7); ctx.fill();
+  } else if (kind === 'observatory') {
+    ctx.fillStyle = '#fdf6e3'; ctx.fillRect(-11, 2, 22, 11); ctx.strokeRect(-11, 2, 22, 11);
+    ctx.fillStyle = '#38618c'; ctx.beginPath(); ctx.arc(0, 2, 11, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(2, -4); ctx.lineTo(14, -14); ctx.stroke();
+  } else if (kind === 'cathedral') {
+    ctx.fillStyle = '#ffffff';
+    for (const dx of [-9, 0, 9]) {
+      const h = dx === 0 ? 26 : 18;
+      ctx.beginPath(); ctx.moveTo(dx - 4.5, 13); ctx.lineTo(dx, 13 - h); ctx.lineTo(dx + 4.5, 13); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  } else if (kind === 'tree') {
+    ctx.strokeStyle = '#5d4226'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(0, 13); ctx.lineTo(0, -2); ctx.stroke();
+    ctx.fillStyle = '#2f5f40';
+    for (const [dx, dy, r] of [[0, -10, 11], [-9, -3, 8], [9, -3, 8]]) {
+      ctx.beginPath(); ctx.arc(dx, dy, r, 0, 7); ctx.fill();
+    }
+  } else if (kind === 'market') {
+    ctx.fillStyle = '#ef476f'; ctx.beginPath();
+    ctx.moveTo(0, -14); ctx.lineTo(11, -3); ctx.lineTo(0, 8); ctx.lineTo(-11, -3); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#4c3420'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, 8); ctx.quadraticCurveTo(5, 13, 0, 17); ctx.stroke();
+  } else if (kind === 'tower') {
+    ctx.fillStyle = '#8a6a42'; ctx.fillRect(-6, -12, 12, 25); ctx.strokeRect(-6, -12, 12, 25);
+    ctx.fillStyle = '#38618c'; ctx.beginPath(); ctx.moveTo(-9, -12); ctx.lineTo(0, -20); ctx.lineTo(9, -12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(-2.5, -8, 5, 6);
+  } else if (kind === 'port') {
+    ctx.strokeStyle = '#38618c'; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(0, 11); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 4, 9, 0.25, Math.PI - 0.25); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -15, 3.6, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-7, -8); ctx.lineTo(7, -8); ctx.stroke();
+  } else if (kind === 'steps') {
+    ctx.fillStyle = '#9a92b8';
+    for (let i = 0; i < 3; i++) ctx.fillRect(-13 + i * 5, 6 - i * 8, 26 - i * 10, 7);
+    ctx.fillStyle = '#c39bff'; ctx.beginPath(); ctx.arc(0, -15, 3.6, 0, 7); ctx.fill();
+  } else if (kind === 'wreck') {
+    ctx.fillStyle = '#7a5a38'; ctx.beginPath();
+    ctx.moveTo(-14, 4); ctx.lineTo(14, 4); ctx.lineTo(8, 13); ctx.lineTo(-8, 13); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#5d4226'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-2, 4); ctx.lineTo(-2, -16); ctx.stroke();
+    ctx.fillStyle = 'rgba(253,246,227,0.95)'; ctx.beginPath();
+    ctx.moveTo(-2, -16); ctx.lineTo(10, -6); ctx.lineTo(-2, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
 function mapRect() {
   const h = Math.min(VH - 196, (VW - 140) * WORLD.h / WORLD.w);
   const w = h * WORLD.w / WORLD.h;
@@ -158,20 +234,20 @@ function drawAtlas() {
 // the crowd, lanterns and fireworks behind it are the reward screen
 function drawWin() {
   const a = clamp(S.winT / 1.2, 0, 1);
-  const w = Math.min(680, VW - 60), h = 118, x = VW / 2 - w / 2, y = 62;
+  const w = Math.min(648, VW - 60), h = 104, x = VW / 2 - w / 2, y = 66;
   ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(253,246,227,0.96)'; roundRect(x, y, w, h, 20); ctx.fill();
   ctx.strokeStyle = '#c98f3d'; ctx.lineWidth = 3.4; roundRect(x, y, w, h, 20); ctx.stroke();
   ctx.strokeStyle = 'rgba(201,143,61,0.5)'; ctx.lineWidth = 1.4; roundRect(x + 9, y + 9, w - 18, h - 18, 15); ctx.stroke();
   ctx.textAlign = 'center'; ctx.fillStyle = '#8a5a16';
   ctx.font = '700 14px Verdana, sans-serif';
-  ctx.fillText('✦  THE FESTIVAL OF LOW WATER  ✦', VW / 2, y + 30);
-  ctx.fillStyle = '#4c3420'; ctx.font = '700 34px Georgia, serif';
-  ctx.fillText('The Atlas Is Complete!', VW / 2, y + 66);
-  ctx.font = '700 16px Verdana, sans-serif'; ctx.fillStyle = '#6e5232';
+  ctx.fillText('✦  THE FESTIVAL OF LOW WATER  ✦', VW / 2, y + 27);
+  ctx.fillStyle = '#4c3420'; ctx.font = '700 32px Georgia, serif';
+  ctx.fillText('The Atlas Is Complete!', VW / 2, y + 60);
+  ctx.font = '700 15px Verdana, sans-serif'; ctx.fillStyle = '#6e5232';
   ctx.fillText('◆ ' + S.discovered.size + '/' + LANDMARKS.length + ' landmarks   🐚 ' + S.shells +
-    ' shells   🪁 ' + S.kites + ' kites   🪙 ' + S.coins + ' coins   ·   free-roam the shoals', VW / 2, y + 94);
-  for (let i = 0; i < 3; i++) drawStar(x + 42 + i * 38, y + 58, 14, '#ffd166');
-  for (let i = 0; i < 3; i++) drawStar(x + w - 42 - i * 38, y + 58, 14, '#ffd166');
+    ' shells   🪁 ' + S.kites + ' kites   🪙 ' + S.coins + ' coins', VW / 2, y + 86);
+  for (let i = 0; i < 3; i++) drawStar(x + 36 + i * 34, y + 52, 13, '#ffd166');
+  for (let i = 0; i < 3; i++) drawStar(x + w - 36 - i * 34, y + 52, 13, '#ffd166');
   ctx.globalAlpha = 1;
 }
